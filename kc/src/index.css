@@ -1,0 +1,25 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --color-noche: #0f1f3d;
+  --color-andino: #1e4e8c;
+  --color-oro: #d9a441;
+  --color-terracota: #b5532f;
+  --color-tinta: #1a2233;
+  --color-suave: #5b6b82;
+  --color-fondo: #f5f7fa;
+  --breakpoint-md: 800px;
+}
+
+@layer base {
+  body { background: var(--color-fondo); color: var(--color-tinta); font-family: var(--font-sans); }
+}
+
+@media print {
+  body * { visibility: hidden; }
+  .area-impresion, .area-impresion * { visibility: visible; }
+  .area-impresion { position: absolute; inset: 0; padding: 24px; }
+  .no-imprimir { display: none !important; }
+}
