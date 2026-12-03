@@ -1,84 +1,103 @@
 # KunturCrédito
 
-Sistema de gestión de préstamos de **Financiera Kuntur S.A.**: clientes, solicitudes, evaluación crediticia, desembolso, cronograma, pagos, mora y notificaciones.
-
-- **Frontend:** React 19 + Vite + Tailwind CSS 4 (diseño de Figma Make conservado).
-- **Backend:** Node.js + Express 5 + TypeScript.
-- **Base de datos:** SQLite (`better-sqlite3`), con llaves foráneas, restricciones `CHECK`, índices y transacciones.
+Sistema de gestión de préstamos de KunturCrédito Financiera. Lo hicimos para el curso de Diseño de Patrones (Grupo 19).
 
 ## Usuarios
 
 | Rol | Usuario | Contraseña |
 |---|---|---|
-| Asesor de créditos | `estrellita` (o *Estrellita Madueño Ventura*) | `U23243208` |
-| Cajero | `mariluz` (o *Mariluz Diana Cusacani Tarapa*) | `U25218769` |
+| Asesor de créditos | estrellita | (la clave de la demo es el codigo de estudiante del asesor)
+| Cajero | mariluz | (la clave de la demo es el codigo de estudiante de la cajera)
 
-El **Asesor** accede a todo. El **Cajero** solo ve Panel, Préstamos (lectura) y Pagos; el servidor lo hace cumplir (responde 403 a lo demás).
-Las contraseñas se guardan con hash `scrypt`; las sesiones usan una cookie `HttpOnly` de 8 horas.
+El asesor puede entrar a todo. El cajero solo ve el Panel, los Préstamos (solo lectura) y los Pagos. Si el cajero intenta entrar a otra parte, el servidor le responde 403.
 
-## Ejecutar
+## Cómo ejecutarlo
 
-Requiere Node.js 20 o superior.
+Necesitas tener Node.js 20 o superior.
 
 ```bash
 npm install
-npm run dev        # API en :3001 + interfaz en http://localhost:5173
+npm run dev
 ```
 
-Producción (un solo servidor en http://localhost:3001):
+Con eso se levanta la API en el puerto 3001 y la interfaz en http://localhost:5173.
+
+Si lo quieres en modo producción (todo en un solo servidor, http://localhost:3001):
 
 ```bash
 npm run build
 npm start
 ```
 
-Otros comandos: `npm test` (16 pruebas), `npm run typecheck`, `npm run db:reset` (borra la base; se recrea al iniciar).
+Otros comandos que usamos:
 
-### Datos de demostración (para exponer)
+- `npm test`: corre las 16 pruebas
+- `npm run typecheck`: revisa los tipos
+- `npm run db:reset`: borra la base de datos (se vuelve a crear sola al iniciar)
+
+## Datos de demostración
+
+Para la exposición preparamos datos de ejemplo. Primero hay que detener el servidor, porque esto reemplaza la base actual:
 
 ```bash
-npm run db:demo    # detén el servidor antes; reemplaza la base actual
+npm run db:demo
 npm run dev
 ```
 
-Carga 10 clientes y 11 préstamos en todos los estados (1 aprobado, 1 cancelado, 2 en mora, 1 rechazado, 2 solicitados, 4 vigentes), con pagos, penalidades y notificaciones. Las fechas son relativas a hoy. Quedan preparados para mostrar en vivo:
+Se cargan 10 clientes y 11 préstamos en todos los estados, con pagos, penalidades y notificaciones. Las fechas se calculan a partir de hoy, así que siempre se ven actuales. Para mostrar en vivo:
 
-- **PR-0010** (Kuntur Estudia) y **PR-0011** (Kuntur Hogar): solicitados → *Evaluar* → *Aprobar*.
-- **PR-0009**: aprobado → *Desembolsar* (genera el cronograma).
-- **PR-0007**: vigente con una cuota vencida sin marcar → *Mora y cobranzas → Verificar moras*.
-- **PR-0004** y **PR-0005**: en mora → *Pagos* para cobrar con penalidad.
-- **PR-0008**: rechazado por score 480 y calificación DEF.
-La base se crea sola en `data/kuntur.db`. Variables opcionales: `PORT`, `DB_PATH`, `COOKIE_SECURE=true` (si usas HTTPS).
+- **PR-0010** y **PR-0011**: están solicitados. Se pueden evaluar y aprobar.
+- **PR-0009**: está aprobado. Se puede desembolsar y ahí se genera el cronograma.
+- **PR-0007**: está vigente pero con una cuota vencida. Se muestra con *Mora y cobranzas → Verificar moras*.
+- **PR-0004** y **PR-0005**: están en mora. Se cobran desde *Pagos* con su penalidad.
+- **PR-0008**: fue rechazado (score 480 y calificación DEF).
 
-Para probar rápido: *Configuración → Cargar clientes de ejemplo*, luego *Nueva solicitud*. Para simular atrasos cambia la *fecha del sistema* en Configuración y usa *Mora y cobranzas → Verificar moras*.
+La base de datos se crea sola en `data/kuntur.db`.
 
-## Base de datos (`server/db/schema.sql`)
+Para probar rápido sin los datos de demo: en *Configuración* hay un botón para cargar clientes de ejemplo, y después se crea una *Nueva solicitud*. Si quieres simular atrasos, cambia la *fecha del sistema* en Configuración y luego usa *Verificar moras*.
 
-`usuarios`, `sesiones` · `modalidades`, `cargos` (catálogos configurables) · `clientes` · `prestamos`, `prestamo_cargos`, `cuotas`, `pagos` · `eventos` (historial) y `notificaciones` (se conservan aunque se elimine el préstamo) · `central_riesgos` (sistema externo simulado) y `configuracion`.
-Tasas y porcentajes se guardan como fracción (0.30 = 30 %). La TEA se copia al préstamo al solicitarlo, así un cambio de tasa no altera préstamos existentes.
+## Base de datos
 
-## Arquitectura y patrones
+El esquema está en `server/db/schema.sql`. Las tablas son:
+
+- `usuarios` y `sesiones`
+- `modalidades` y `cargos` (son catálogos que se pueden configurar)
+- `clientes`
+- `prestamos`, `prestamo_cargos`, `cuotas` y `pagos`
+- `eventos` (el historial) y `notificaciones`, que se quedan aunque se elimine el préstamo
+- `central_riesgos` (simula el sistema externo) y `configuracion`
+
+Las tasas y porcentajes se guardan como fracción (0.30 es 30 %). La TEA se copia al préstamo cuando se solicita, así que si después cambia la tasa, los préstamos que ya existen no se afectan.
+
+## Cómo está organizado
 
 ```
-server/domain/        Reglas de negocio puras (sin base de datos)
-  modalidades.ts      Polimorfismo: Personal, Estudiantil, Hipotecario, Vehicular
-  fabrica-modalidades Factory (registro extensible)
-  cargos.ts           Decorator: desgravamen, seguro de vida, envío físico
-  estados.ts          State: SOLICITADO → APROBADO → VIGENTE ⇄ EN_MORA → CANCELADO / RECHAZADO
-  prestamo.ts         Entidad + sujeto del Observer
-  riesgo.ts           Adapter de la central de riesgos (texto plano → objeto)
-  evaluacion.ts       Score ≥ 600, SBS NOR/CPP, cuota ≤ 40 % del ingreso
-server/repositories/  Acceso a datos (SQL)
-server/services/      Casos de uso, transacciones y observadores (correo, SMS, cobranzas, auditoría, historial)
-server/routes/        API REST + validación (zod) + permisos por rol
-src/                  Interfaz React (pages/, components/, lib/)
+server/domain/        reglas del negocio (no tocan la base de datos)
+  modalidades.ts      Personal, Estudiantil, Hipotecario y Vehicular
+  fabrica-modalidades Factory
+  cargos.ts           Decorator (desgravamen, seguro de vida, envío físico)
+  estados.ts          State (solicitado, aprobado, vigente, en mora, cancelado, rechazado)
+  prestamo.ts         el préstamo, que también es el sujeto del Observer
+  riesgo.ts           Adapter de la central de riesgos
+  evaluacion.ts       reglas para aprobar
+server/repositories/  consultas SQL
+server/services/      casos de uso y observadores (correo, SMS, cobranzas, auditoría, historial)
+server/routes/        API REST, validaciones y permisos por rol
+src/                  interfaz en React
 ```
 
-Para **agregar una modalidad**: una clase que extienda `ModalidadBase`, `ModalidadFactory.registrar(...)` y una fila en `modalidades`. Para un **cargo nuevo**: un decorador, `registrarCargo(...)` y una fila en `cargos`.
+Para agregar una **modalidad nueva** se crea una clase que extienda `ModalidadBase`, se registra en `ModalidadFactory.registrar(...)` y se agrega una fila en la tabla `modalidades`.
+Para un **cargo nuevo** se crea un decorador, se usa `registrarCargo(...)` y se agrega una fila en `cargos`.
 
-## Reglas aplicadas
+## Reglas del sistema
 
-- Cuota por sistema francés a partir de la TEA; cargos: desgravamen 0.077 % del monto, seguro de vida S/ 9.90 y envío físico S/ 10.00 mensuales (derivados de tus ejemplos del informe).
-- Penalización por mora sobre la cuota: Personal 0.10 % diario + S/ 15; Estudiantil 0.05 % tras 5 días de tolerancia; Vehicular 0.12 % diario + S/ 30; Hipotecario 0.04 % diario con tope del 5 % de la cuota (regla propia, editable en `PrestamoHipotecario`).
-- Solo se pueden eliminar préstamos SOLICITADO o RECHAZADO; un cliente con préstamos no se puede eliminar.
-- Los correos y SMS se **registran** en el sistema; no se envían mensajes reales.
+- La cuota se calcula con el sistema francés a partir de la TEA.
+- Cargos mensuales: desgravamen 0.077 % del monto, seguro de vida S/ 9.90 y envío físico S/ 10.00 (son los valores de los ejemplos del informe).
+- Para aprobar un préstamo se pide score de 600 o más, calificación SBS NOR o CPP, y que la cuota no pase del 40 % del ingreso.
+- Penalización por mora, calculada sobre la cuota:
+  - Personal: 0.10 % diario + S/ 15
+  - Estudiantil: 0.05 % diario, después de 5 días de tolerancia
+  - Vehicular: 0.12 % diario + S/ 30
+  - Hipotecario: 0.04 % diario, con tope del 5 % de la cuota (esta regla la definimos nosotras y se puede cambiar en `PrestamoHipotecario`)
+- Solo se pueden eliminar préstamos que estén SOLICITADO o RECHAZADO. Un cliente que tiene préstamos no se puede eliminar.
+- Los correos y SMS solo se registran en el sistema, no se envían mensajes de verdad.
